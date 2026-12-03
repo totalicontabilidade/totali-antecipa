@@ -143,6 +143,11 @@ const MOTOR = (() => {
       return { id: ov.receita, motivo: 'Receita definida manualmente pelo usuário.' };
     }
     if (!tri.interestadual) return { id: 'nao_antecipa', motivo: 'Não é entrada interestadual para contribuinte de ' + (empresa.uf || 'SE') + ' (emitente ' + nota.emit.uf + ' → destinatário ' + nota.dest.uf + ').' };
+    // Consumo no local (CFOP começando com 5): não houve circulação de mercadoria até o estado do adquirente (regra do escritório)
+    if (tri.internaOrigem) {
+      if (ctx.alertas) ctx.alertas.push({ nivel: 'baixo', msg: 'CFOP ' + item.cfop + ' (operação interna em ' + nota.emit.uf + '): tratado como consumo no local, fora da antecipação. Se a mercadoria veio mesmo para ' + (empresa.uf || 'SE') + ' para revenda, altere a receita do item.' });
+      return { id: 'nao_antecipa', motivo: 'Operação INTERNA em ' + nota.emit.uf + ' (CFOP ' + item.cfop + ', começa com 5): mercadoria consumida no próprio local, como combustível abastecido ou refeição, sem circulação até ' + (empresa.uf || 'SE') + '. Não gera antecipação.' };
+    }
     if (['industrializacao', 'devolucao', 'remessaRetorno'].includes(tri.cfopTipo)) return { id: 'nao_antecipa', motivo: T.descCfop[tri.cfopTipo] + ' (CFOP ' + item.cfop + ').' };
     // ST retida PARA SERGIPE nesta operação: nada a antecipar em qualquer regime (a SEFAZ marca "operação não antecipada" — J C de Lira mar/2026)
     if (tri.stRetida) return { id: "nao_antecipa", motivo: "ICMS-ST retido pelo remetente nesta operação (CST/CSOSN " + (item.icms.cst || item.icms.csosn) + (tri.cfopTipo === "stRetida" ? ", CFOP " + item.cfop : "") + ") — não cabe nova antecipação" + (empresa.regime === "simples" ? " nem complementação de alíquota (a SEFAZ marca como operação não antecipada)" : "") + "." };
@@ -208,7 +213,9 @@ const MOTOR = (() => {
     if (ovNota && ovNota.receita && !ov.receita) { ov.receita = ovNota.receita; if (ovNota.finalidade && !ov.finalidade) ov.finalidade = ovNota.finalidade; }
     const alertas = [];
     const mem = [];
-    const UF = E.uf || 'SE', isBA = UF === 'BA';   // UF onde a empresa recolhe: SE (especialidade da Totali) ou BA (módulo em validação)
+    const UF = E.uf || 'SE', isBA = UF === 'BA';
+    // CFOP 5xxx com fornecedor de outra UF: operação INTERNA lá — consumida no local (combustível abastecido, refeição), sem circulação até aqui.
+    const internaOrigem = /^5[0-9]{3}$/.test(String(item.cfop || '')) && nota.emit.uf !== UF;
 
     // ---- Triagem ----
     const cfopTipo = classificarCfop(item.cfop);
@@ -227,7 +234,7 @@ const MOTOR = (() => {
     let finalidade = ov.finalidade || (cfopTipo === 'ativo' ? 'ativo' : cfopTipo === 'usoConsumo' ? 'usoConsumo' : 'revenda');
     // Finalidade suposta pelos CNAEs da empresa (só quando o CFOP não diz explicitamente)
     let sugFin = null;
-    if (P.finalidadeCnae !== 'nao' && !ov.finalidade && ['revenda', 'bonificacao', 'outro'].includes(cfopTipo) && E.cnaes && E.cnaes.length) {
+    if (!internaOrigem && P.finalidadeCnae !== 'nao' && !ov.finalidade && ['revenda', 'bonificacao', 'outro'].includes(cfopTipo) && E.cnaes && E.cnaes.length) {
       sugFin = sugerirFinalidade(E, item);
       if (sugFin && sugFin.finalidade !== 'revenda') {
         // Aplica quando o parâmetro manda ("aplicar") OU quando a própria nota confirma (indFinal=1: o remetente vendeu como consumidor final,
@@ -239,6 +246,7 @@ const MOTOR = (() => {
     }
     const tri = {
       interestadual: nota.emit.uf !== UF && nota.dest.uf === UF,
+      internaOrigem,
       cfopTipo, stRetida, stAnteriorOutraUF: stAnterior && !reteveAgora, finalidade,
       // finalidade dita pelo CFOP da nota ou marcada à mão — sinal firme, diferente da suposta pelo CNAE
       finalidadeExplicita: !!ov.finalidade || cfopTipo === 'ativo' || cfopTipo === 'usoConsumo',
@@ -246,9 +254,9 @@ const MOTOR = (() => {
       destContribuinte: !!nota.dest.ie && !/^(ISENTO|0+)$/i.test(nota.dest.ie),
     };
     if (!tri.destContribuinte) alertas.push({ nivel: 'alto', msg: 'Destinatário sem IE — se não for contribuinte, o caso é DIFAL do remetente (EC 87/2015), não antecipação.' });
-    if (cfopTipo === 'outro') alertas.push({ nivel: 'medio', msg: 'CFOP ' + item.cfop + ' não mapeado — confira a natureza da operação.' });
+    if (cfopTipo === 'outro' && !internaOrigem) alertas.push({ nivel: 'medio', msg: 'CFOP ' + item.cfop + ' não mapeado — confira a natureza da operação.' });
     if (cfopTipo === 'bonificacao') alertas.push({ nivel: 'medio', msg: 'Bonificação (CFOP ' + item.cfop + ') — confirme se entra na antecipação.' });
-    if (nota.indFinal === '1' && finalidade === 'revenda') alertas.push({ nivel: 'baixo', msg: 'Nota marcada como consumidor final (indFinal=1). Se a entrada for uso/consumo ou ativo, é DIFAL.' });
+    if (!internaOrigem && nota.indFinal === '1' && finalidade === 'revenda') alertas.push({ nivel: 'baixo', msg: 'Nota marcada como consumidor final (indFinal=1). Se a entrada for uso/consumo ou ativo, é DIFAL.' });
     // Manual de Preenchimento do Mapa (Anexo II da Portaria 103/2006, observação da coluna C): a planilha do DIA não
     // serve para recolhimento de massas alimentícias, biscoitos e bolachas — esses produtos têm guia própria.
     if (!isBA && /^(1902|1905)/.test(String(item.ncm || ''))) alertas.push({ nivel: 'medio', msg: 'Massa alimentícia, biscoito ou bolacha (NCM ' + item.ncm + '): o Manual de Preenchimento do Mapa (Portaria 103/2006, Anexo II) diz que a planilha do DIA NÃO deve ser usada para recolher esses produtos. Confira se o imposto sai por guia própria e, se for o caso, tire a nota da apuração.' });
@@ -270,7 +278,7 @@ const MOTOR = (() => {
         const confiavel = pr.exato && pr.cestOk;
         const aplicar = P.tabelaSt === 'aplicar' && confiavel && mvaOrig != null;
         // regra.semSt: produto que o escritório decidiu que NÃO é substituído (ex.: biscoito caseiro de polvilho) — o aviso da planilha só confundiria
-        if (!aplicar && (!regra || (regra.regime == null && !regra.semSt))) {
+        if (!internaOrigem && !aplicar && (!regra || (regra.regime == null && !regra.semSt))) {
           alertas.push({ nivel: confiavel ? 'medio' : 'baixo', msg: 'NCM ' + item.ncm + (item.cest ? ' / CEST ' + item.cest : '') + (pr.exato ? '' : ' (pelo prefixo ' + pr.prefixo + ')') + (pr.cestOk ? '' : ' — CEST da nota diferente do da planilha') + ' consta do Portal Nacional da ST (SE): segmento ' + (l.segmento || '?') + (mvaOrig != null ? ', MVA-ST ' + mvaOrig + '% (origem ' + aliqInter + '%)' : (l.pfc ? ', pauta PFC R$ ' + l.pfc : ', sem MVA')) + (l.fecoep != null ? ', FECOEP ' + l.fecoep + ' pt' : '') + '. Aplicada a regra geral; se for ST sem retenção (art. 784, II), altere a receita do item para "Antecip. com encer." ou ligue "aplicar" em Parâmetros.' });
         }
         if (aplicar && (!regra || (regra.regime == null && !regra.semSt))) {
@@ -288,7 +296,7 @@ const MOTOR = (() => {
       const linhaTab = stTab && stTab.linhas.length ? stTab.linhas[0] : null;
       const exato = !!(stTab && stTab.exato && linhaTab && (!item.cest || !linhaTab.cest || String(linhaTab.cest).replace(/\D/g, '') === item.cest));
       const aplicar = P.tabelaSt === 'aplicar' && exato && linhaTab && linhaTab.mva != null;
-      if (linhaTab && !aplicar && (!regra || (regra.regime == null && !regra.semSt))) {
+      if (!internaOrigem && linhaTab && !aplicar && (!regra || (regra.regime == null && !regra.semSt))) {
         alertas.push({ nivel: exato ? 'medio' : 'baixo', msg: 'NCM ' + item.ncm + (exato ? '' : ' (pelo prefixo ' + stTab.prefixo + ')') + ' consta da planilha de ST/SE do Fiscal Certo — segmento ' + (linhaTab.segmento || '?') + (linhaTab.mva != null ? ', MVA ' + linhaTab.mva + '%' : ', sem MVA (pauta/PMPF)') + '. Aplicada a regra geral; se for produto com ST/encerramento, altere a receita do item ou cadastre a regra em NCM/MVA.' });
       }
       if (aplicar && (!regra || (regra.regime == null && !regra.semSt))) {
@@ -526,7 +534,7 @@ const MOTOR = (() => {
 
     // ---- Memória de cálculo ----
     const f = v => 'R$ ' + v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    mem.push({ passo: '1. Triagem', txt: (tri.interestadual ? 'Entrada interestadual ' + nota.emit.uf + ' → ' + UF : 'Operação NÃO interestadual') + ' · CFOP ' + item.cfop + ' (' + T.descCfop[cfopTipo] + ') · CST/CSOSN ' + (cst || csosn || '-') + ' · NCM ' + item.ncm + (item.cest ? ' · CEST ' + item.cest : '') });
+    mem.push({ passo: '1. Triagem', txt: (tri.internaOrigem ? 'Operação interna em ' + nota.emit.uf + ' (CFOP começa com 5): consumo no local' : tri.interestadual ? 'Entrada interestadual ' + nota.emit.uf + ' → ' + UF : 'Operação NÃO interestadual') + ' · CFOP ' + item.cfop + ' (' + T.descCfop[cfopTipo] + ') · CST/CSOSN ' + (cst || csosn || '-') + ' · NCM ' + item.ncm + (item.cest ? ' · CEST ' + item.cest : '') });
     const ncmInfo = (typeof MATERIAIS !== 'undefined' && MATERIAIS.carregada('ncm')) ? MATERIAIS.ncmInfo(item.ncm) : null;
     if (ncmInfo && !ncmInfo.existe && rec.id !== 'nao_antecipa') alertas.push({ nivel: 'medio', msg: 'NCM ' + item.ncm + ' não consta da tabela NCM vigente (Siscomex)' + (ncmInfo.descricao ? ' — posição: ' + ncmInfo.descricao : '') + '. Confira a classificação.' });
     mem.push({ passo: '2. Regra do produto', txt: (ncmInfo && ncmInfo.descricao ? 'NCM ' + item.ncm + ' = ' + ncmInfo.descricao + ' · ' : '') + (regra ? regra.descricao + ' [' + regra.fundamento + ']' : 'Nenhuma regra específica para o NCM — regra geral.') + (stTab && stTab.linhas.length && regra && regra.fonte !== 'st_se' ? ' · consta da planilha ST/SE (' + stTab.linhas[0].segmento + ', MVA ' + stTab.linhas[0].mva + '%)' : '') });

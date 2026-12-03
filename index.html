@@ -12,7 +12,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="js/firebase-config.js?v=1.29.3"></script>
+<script src="js/firebase-config.js?v=1.29.4"></script>
 <style>
   :root {
     --navy: #182C43; --navy-2: #112C48; --navy-3: #0D1F3C; --gold: #C89D57; --gold-2: #E8B963; --amarelo: #FFAE00;
@@ -425,7 +425,7 @@
         <div class="card">
           <h3>Fluxo de decisão (por item)</h3>
           <ol style="padding-left:18px; margin:0">
-            <li><b>É entrada interestadual para contribuinte de SE?</b> Emitente ≠ SE, destinatário SE com IE. Senão, não é antecipação.</li>
+            <li><b>É entrada interestadual para contribuinte de SE?</b> Emitente ≠ SE, destinatário SE com IE. Senão, não é antecipação. <b>CFOP começando com 5</b> é operação interna no estado do fornecedor (combustível abastecido ou refeição feita lá): consumo no local, sem circulação, não é antecipada.</li>
             <li><b>CFOP/CST:</b> devolução (62xx), remessa/retorno (69xx), industrialização (6124/6125) e ST já retida (CST 10/30/60/70, CSOSN 201/202/203/500, CFOP 64xx) → <i>operação não antecipada</i>.</li>
             <li><b>Regra do NCM:</b> cesta básica → 12% sem FECOEP (optante: 2,1% direto; não optante: MVA 30%). Anexo X (carnes, cerâmicos, calçados) → MVA própria com encerramento. Supérfluos → 25% + 2 pts.</li>
             <li><b>Regime da empresa:</b> Simples Nacional → receita 2607 (complementação de alíquota, sem MVA — art. 42-A). Regime normal → uso/consumo/ativo = DIFAL 2445, marcado na coluna Receita da nota como "Calcular como DIFAL — uso e consumo" (com o Fundo de Pobreza, DAE 0111 + 0150) ou "— ativo imobilizado" (sem o Fundo, DAE 0110); revenda = antecipação sem encerramento 2631 com MVA 10%/20%.</li>
@@ -612,20 +612,20 @@
 
 <div id="toast"></div>
 
-<script src="js/versao.js?v=1.29.3"></script>
-<script src="js/tabelas.js?v=1.29.3"></script>
-<script src="js/tabelas-fundamentos.js?v=1.29.3"></script>
-<script src="js/tabelas-cnae.js?v=1.29.3"></script>
-<script src="js/nfe.js?v=1.29.3"></script>
-<script src="js/materiais.js?v=1.29.3"></script>
-<script src="js/motor.js?v=1.29.3"></script>
-<script src="js/espelho.js?v=1.29.3"></script>
-<script src="js/exportar.js?v=1.29.3"></script>
-<script src="js/auditoria.js?v=1.29.3"></script>
-<script src="js/app.js?v=1.29.3"></script>
-<script src="js/app-regime.js?v=1.29.3"></script>
-<script src="js/app-materiais.js?v=1.29.3"></script>
-<script src="js/firebase-sync.js?v=1.29.3"></script>
-<script src="js/firebase-certs.js?v=1.29.3"></script>
+<script src="js/versao.js?v=1.29.4"></script>
+<script src="js/tabelas.js?v=1.29.4"></script>
+<script src="js/tabelas-fundamentos.js?v=1.29.4"></script>
+<script src="js/tabelas-cnae.js?v=1.29.4"></script>
+<script src="js/nfe.js?v=1.29.4"></script>
+<script src="js/materiais.js?v=1.29.4"></script>
+<script src="js/motor.js?v=1.29.4"></script>
+<script src="js/espelho.js?v=1.29.4"></script>
+<script src="js/exportar.js?v=1.29.4"></script>
+<script src="js/auditoria.js?v=1.29.4"></script>
+<script src="js/app.js?v=1.29.4"></script>
+<script src="js/app-regime.js?v=1.29.4"></script>
+<script src="js/app-materiais.js?v=1.29.4"></script>
+<script src="js/firebase-sync.js?v=1.29.4"></script>
+<script src="js/firebase-certs.js?v=1.29.4"></script>
 </body>
 </html>
