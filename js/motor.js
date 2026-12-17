@@ -31,6 +31,7 @@ const MOTOR = (() => {
     fecoepBase: 'auto',             // 'auto' = Simples: K em todas | normal: P só com encerramento (prática do escritório); 'K' | 'P'
     finalidadeCnae: 'sugerir',      // 'sugerir' | 'aplicar' | 'nao' — finalidade da compra suposta pelos CNAEs da empresa
     tabelaSt: 'alertar',            // 'alertar' = planilha ST/SE só avisa (prática do escritório: regra geral 10%) | 'aplicar' = decide a receita quando o NCM é exato
+    reducaoAnexo2: true,            // Anexo II, item 4 (máquinas e equipamentos industriais): base de 73,3334% na complementação do Simples, quando a NF vem com a base reduzida
     ajustarMva: true,               // MVA da planilha ST/SE ajustada pela alíquota interestadual (Conv. 142/2018, cl. 11)
   };
 
@@ -215,6 +216,7 @@ const MOTOR = (() => {
     const mem = [];
     const UF = E.uf || 'SE', isBA = UF === 'BA';
     // CFOP 5xxx com fornecedor de outra UF: operação INTERNA lá — consumida no local (combustível abastecido, refeição), sem circulação até aqui.
+    const fmtPct = v => (Math.round(v * 100) / 100).toString().replace('.', ',');   // percentual com até 2 casas, vírgula decimal
     const internaOrigem = /^5[0-9]{3}$/.test(String(item.cfop || '')) && nota.emit.uf !== UF;
 
     // ---- Triagem ----
@@ -404,6 +406,31 @@ const MOTOR = (() => {
       alertas.push({ nivel: 'baixo', msg: 'Carga de destino (' + M + '%) menor que a alíquota da operação interestadual (' + Lantes + '%): pelo item 12.2 do Manual de Preenchimento do Mapa, a coluna L passa a ser a carga interna, limitando o crédito.' });
     }
 
+    // ---- Anexo II, item 4 do RICMS/SE: máquinas e equipamentos industriais (Convs. ICMS 52/91 e outros) ----
+    // Operações interestaduais com base de 73,3334%. Na complementação de alíquota do Simples (receita "simples") o espelho do DIA da SEFAZ calcula
+    // base × 73,3334% × (19% − 12%): carga interna de 13,93% menos crédito de 8,80% (conferido num caso real, forno de padaria 8417.20.00 vindo da BA).
+    // Só vale quando a própria NF veio com a base reduzida (o fornecedor aplicou o benefício) e dentro da vigência da Nota 2 do item (31/12/2026).
+    // Para as demais receitas (antecipação, DIFAL) o sistema só avisa. Alíquota ou origem informadas à mão no item prevalecem.
+    let reducaoAnexo2 = null;
+    if (!isBA && typeof ANEXO2_ITEM4 !== 'undefined' && ANEXO2_ITEM4.contem(item.ncm) && rec.id !== 'nao_antecipa') {
+      const baseReduzidaNaOrigem = item.icms.pRedBC > 0 || (item.icms.vBC > 0 && item.icms.vBC < F - 0.01);
+      const dentroDaVigencia = !nota.dataEmissao || nota.dataEmissao <= ANEXO2_ITEM4.ate;
+      const lembreteAtivo = ' Máquina ou equipamento industrial pode ser ATIVO IMOBILIZADO: nesse caso não há FECOEP (art. 616-C-B, II); informe 0 ponto de FECOEP no item.';
+      if (rec.id === 'simples' && P.reducaoAnexo2 !== false && ov.aliq == null && ov.aliqOrigem == null && baseReduzidaNaOrigem && dentroDaVigencia) {
+        const fr = ANEXO2_ITEM4.baseInterestadual / 100, Mantes = M, Lantes = L;
+        M = M * fr; L = L * fr; credito = (F + H) * L / 100;
+        origemM = 'carga interna efetiva: ' + Mantes + '% × ' + ANEXO2_ITEM4.baseInterestadual + '% (Anexo II, item 4, base reduzida nas operações interestaduais)';
+        origemCredito = 'carga de origem efetiva: ' + Lantes + '% × ' + ANEXO2_ITEM4.baseInterestadual + '% sobre (F+H) (a NF veio com a base reduzida)';
+        reducaoAnexo2 = { Mantes, Lantes };
+        for (let k = alertas.length - 1; k >= 0; k--) if (/^Base reduzida na origem|^Crédito pela fórmula do mapa/.test(alertas[k].msg)) alertas.splice(k, 1);
+        alertas.push({ nivel: 'baixo', msg: 'NCM ' + item.ncm + ' consta do Anexo II, item 4 do RICMS/SE (máquinas e equipamentos industriais, Convs. ICMS 52/91 e outros): aplicada a base de ' + ANEXO2_ITEM4.baseInterestadual + '% (carga interna ' + fmtPct(M) + '%, crédito ' + fmtPct(L) + '%), como o espelho do DIA. Para desligar, use Parâmetros ou informe as alíquotas no item.' + lembreteAtivo });
+      } else if (rec.id === 'simples' && P.reducaoAnexo2 !== false && baseReduzidaNaOrigem && !dentroDaVigencia) {
+        alertas.push({ nivel: 'medio', msg: 'NCM ' + item.ncm + ' consta do Anexo II, item 4 (base de 73,3334%), mas a Nota 2 do item limita o benefício a 31/12/2026 e esta nota é de ' + nota.dataEmissao + '. Confira a prorrogação; se valer, informe no item a alíquota interna (' + fmtPct(M * ANEXO2_ITEM4.baseInterestadual / 100) + '%) e a de origem (' + fmtPct(L * ANEXO2_ITEM4.baseInterestadual / 100) + '%).' + lembreteAtivo });
+      } else if (rec.id !== 'simples' && baseReduzidaNaOrigem) {
+        alertas.push({ nivel: 'baixo', msg: 'NCM ' + item.ncm + ' consta do Anexo II, item 4 do RICMS/SE (máquinas e equipamentos industriais, base de 73,3334% nas operações interestaduais). Nesta receita o sistema NÃO aplica a redução: confira a Nota 1 do item (carga tributária do diferencial de alíquota) e ajuste as alíquotas no item se couber.' + lembreteAtivo });
+      }
+    }
+
     // ---- MVA (O) ----
     let O = 0, origemO = 'sem MVA nesta receita';
     if (ov.mva != null) { O = ov.mva; origemO = 'MVA informada manualmente'; }
@@ -540,6 +567,7 @@ const MOTOR = (() => {
     mem.push({ passo: '2. Regra do produto', txt: (ncmInfo && ncmInfo.descricao ? 'NCM ' + item.ncm + ' = ' + ncmInfo.descricao + ' · ' : '') + (regra ? regra.descricao + ' [' + regra.fundamento + ']' : 'Nenhuma regra específica para o NCM — regra geral.') + (stTab && stTab.linhas.length && regra && regra.fonte !== 'st_se' ? ' · consta da planilha ST/SE (' + stTab.linhas[0].segmento + ', MVA ' + stTab.linhas[0].mva + '%)' : '') });
     mem.push({ passo: '3. Receita (coluna C do mapa)', txt: R.titulo + (R.cod ? ' · código ' + R.cod : '') + ' — ' + rec.motivo });
     if (rec.id !== 'nao_antecipa') {
+      if (reducaoAnexo2) mem.push({ passo: '3c. Redução de base (Anexo II, item 4)', txt: 'NCM ' + item.ncm + ' é máquina ou equipamento industrial do item 4 do Anexo II do RICMS/SE: base de ' + ANEXO2_ITEM4.baseInterestadual + '% nas operações interestaduais. Carga interna ' + reducaoAnexo2.Mantes + '% × ' + ANEXO2_ITEM4.baseInterestadual + '% = ' + fmtPct(M) + '%; carga de origem ' + reducaoAnexo2.Lantes + '% × ' + ANEXO2_ITEM4.baseInterestadual + '% = ' + fmtPct(L) + '%. Diferença de ' + fmtPct(M - L) + '% sobre o valor da nota.' });
       if (fatorQtd !== 1) mem.push({ passo: porDevolucao ? '3b. Devolução abatida' : '3b. Quantidade ajustada', txt: qNota + ' ' + (item.uCom || 'un') + ' na nota' + (porDevolucao ? ' − ' + qDev + ' devolvida(s)' + (dev.nNF ? ' pela NF ' + dev.nNF : '') : '') + ' → ' + qUsada + ' considerada(s)' + (porDevolucao ? '' : ' (devolução parcial/quebra)') + ': valores na proporção de ' + (fatorQtd * 100).toFixed(2).replace('.', ',') + '%' });
       mem.push({ passo: '4. Formação do preço', txt: 'F valor = ' + f(F) + (usaAcr ? ' · G IPI = ' + f(G) + ' · H frete = ' + f(H) + ' · I seguro = ' + f(I) + ' · J outras = ' + f(J) + ' → K = ' + f(K) : ' → K = F = ' + f(K) + ' (sem encerramento: IPI/frete/seguro não entram na base — manual da SEFAZ, itens 7 a 10)') });
       mem.push({ passo: '5. Alíquota de origem (L)', txt: L + '% — ' + origemCredito });

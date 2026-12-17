@@ -12,7 +12,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="js/firebase-config.js?v=1.29.4"></script>
+<script src="js/firebase-config.js?v=1.29.5"></script>
 <style>
   :root {
     --navy: #182C43; --navy-2: #112C48; --navy-3: #0D1F3C; --gold: #C89D57; --gold-2: #E8B963; --amarelo: #FFAE00;
@@ -357,6 +357,7 @@
           <div class="field"><label class="fi-label">Finalidade pelo CNAE da empresa (revenda × uso/consumo × imobilizado)</label><select class="fi" id="pFinalidadeCnae"><option value="sugerir">Só sugerir — aviso no item, você aplica com um clique</option><option value="aplicar">Aplicar automaticamente nas sugestões de alta confiança (NCM típico de imobilizado/uso e fora do ramo)</option><option value="nao">Desligado</option></select><div class="hint">Usa os CNAEs (principal e secundários) puxados da Receita Federal no cadastro da empresa. O CFOP explícito (6556/6551) sempre prevalece.</div></div>
           <div class="field"><label class="fi-label">Planilha oficial de ST/SE (materiais)</label><select class="fi" id="pTabelaSt"><option value="alertar">Só avisar — cálculo pela regra geral (10%/20%), como o escritório faz</option><option value="aplicar">Aplicar — NCM exato na planilha vira "com encerramento" com a MVA da tabela</option></select><div class="hint">Cuidado: a planilha lista NCM de 4 dígitos (ex. 1806 em "Sorvetes"), que puxam produtos de outro segmento.</div></div>
           <div class="field"><label class="small"><input type="checkbox" id="pAjustarMva"> Ajustar a MVA da planilha ST/SE pela alíquota interestadual (Convênio ICMS 142/2018, cláusula 11)</label><div class="hint">MVA ajustada = [(1+MVA) × (1−alíq. interestadual) ÷ (1−alíq. interna)] − 1. Desligue para usar a MVA original da tabela.</div></div>
+          <div class="field"><label class="small"><input type="checkbox" id="pReducaoAnexo2"> Simples: aplicar a base de 73,3334% do Anexo II, item 4 (máquinas e equipamentos industriais) quando a NF vem com a base reduzida</label><div class="hint">Confere com o espelho do DIA (carga interna de 13,93% menos crédito de 8,80%). Vale até 31/12/2026 (Nota 2 do item). Se o bem for ativo imobilizado, informe 0 ponto de FECOEP no item.</div></div>
           <div class="field"><label class="small"><input type="checkbox" id="pCredSimples"> Emitente do Simples sem destaque: presumir crédito pela alíquota interestadual (7%/12%/4%)</label><div class="hint">É o que o escritório faz no mapa (crédito de 7% em NF de SP do Simples). Desligue para calcular sem crédito.</div></div>
           <div class="field"><label class="small"><input type="checkbox" id="pCredIsento"> Item isento/não tributado na origem (CST 40, 41, 50, 51): presumir crédito pela alíquota interestadual</label><div class="hint"><b>Desligado (padrão):</b> alíquota interna cheia — art. 788 do RICMS/SE, que manda deduzir o ICMS <i>destacado</i> na nota; sem destaque, nada a deduzir. <b>Ligado:</b> só a diferença, com crédito presumido pela alíquota interestadual — é o que o escritório faz no mapa (rapadura CST 40 com 12%, amostra de MG com 7%), mas a CF/88 (art. 155, § 2º, II, "a") diz que isenção não gera crédito, e o risco é do contribuinte. Tirar da antecipação (art. 785, § 2º, I) só cabe se o produto for isento <i>em Sergipe</i> — isenção de outro estado não vale aqui. Não se aplica a CST 60 (ST já retida).</div></div>
         </div>
@@ -425,7 +426,7 @@
         <div class="card">
           <h3>Fluxo de decisão (por item)</h3>
           <ol style="padding-left:18px; margin:0">
-            <li><b>É entrada interestadual para contribuinte de SE?</b> Emitente ≠ SE, destinatário SE com IE. Senão, não é antecipação. <b>CFOP começando com 5</b> é operação interna no estado do fornecedor (combustível abastecido ou refeição feita lá): consumo no local, sem circulação, não é antecipada.</li>
+            <li><b>É entrada interestadual para contribuinte de SE?</b> Emitente ≠ SE, destinatário SE com IE. Senão, não é antecipação. No Simples, máquina ou equipamento do Anexo II, item 4 (NF com base reduzida) paga a complementação sobre 73,3334% da base, até 31/12/2026. <b>CFOP começando com 5</b> é operação interna no estado do fornecedor (combustível abastecido ou refeição feita lá): consumo no local, sem circulação, não é antecipada.</li>
             <li><b>CFOP/CST:</b> devolução (62xx), remessa/retorno (69xx), industrialização (6124/6125) e ST já retida (CST 10/30/60/70, CSOSN 201/202/203/500, CFOP 64xx) → <i>operação não antecipada</i>.</li>
             <li><b>Regra do NCM:</b> cesta básica → 12% sem FECOEP (optante: 2,1% direto; não optante: MVA 30%). Anexo X (carnes, cerâmicos, calçados) → MVA própria com encerramento. Supérfluos → 25% + 2 pts.</li>
             <li><b>Regime da empresa:</b> Simples Nacional → receita 2607 (complementação de alíquota, sem MVA — art. 42-A). Regime normal → uso/consumo/ativo = DIFAL 2445, marcado na coluna Receita da nota como "Calcular como DIFAL — uso e consumo" (com o Fundo de Pobreza, DAE 0111 + 0150) ou "— ativo imobilizado" (sem o Fundo, DAE 0110); revenda = antecipação sem encerramento 2631 com MVA 10%/20%.</li>
@@ -612,20 +613,20 @@
 
 <div id="toast"></div>
 
-<script src="js/versao.js?v=1.29.4"></script>
-<script src="js/tabelas.js?v=1.29.4"></script>
-<script src="js/tabelas-fundamentos.js?v=1.29.4"></script>
-<script src="js/tabelas-cnae.js?v=1.29.4"></script>
-<script src="js/nfe.js?v=1.29.4"></script>
-<script src="js/materiais.js?v=1.29.4"></script>
-<script src="js/motor.js?v=1.29.4"></script>
-<script src="js/espelho.js?v=1.29.4"></script>
-<script src="js/exportar.js?v=1.29.4"></script>
-<script src="js/auditoria.js?v=1.29.4"></script>
-<script src="js/app.js?v=1.29.4"></script>
-<script src="js/app-regime.js?v=1.29.4"></script>
-<script src="js/app-materiais.js?v=1.29.4"></script>
-<script src="js/firebase-sync.js?v=1.29.4"></script>
-<script src="js/firebase-certs.js?v=1.29.4"></script>
+<script src="js/versao.js?v=1.29.5"></script>
+<script src="js/tabelas.js?v=1.29.5"></script>
+<script src="js/tabelas-fundamentos.js?v=1.29.5"></script>
+<script src="js/tabelas-cnae.js?v=1.29.5"></script>
+<script src="js/nfe.js?v=1.29.5"></script>
+<script src="js/materiais.js?v=1.29.5"></script>
+<script src="js/motor.js?v=1.29.5"></script>
+<script src="js/espelho.js?v=1.29.5"></script>
+<script src="js/exportar.js?v=1.29.5"></script>
+<script src="js/auditoria.js?v=1.29.5"></script>
+<script src="js/app.js?v=1.29.5"></script>
+<script src="js/app-regime.js?v=1.29.5"></script>
+<script src="js/app-materiais.js?v=1.29.5"></script>
+<script src="js/firebase-sync.js?v=1.29.5"></script>
+<script src="js/firebase-certs.js?v=1.29.5"></script>
 </body>
 </html>
