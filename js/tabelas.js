@@ -345,6 +345,23 @@ const TABELAS_SE = {
     // Fraldas, absorventes e tampões (9619, HPPC, CEST 20.048.00 a 20.050.00): ST com encerramento — MVA da planilha oficial de ST de SE (v0019),
     // conferida no mapa da Mais Barato mai/2026 (Bracell, NF 136200: MVA 55,52% na origem 12%) e no espelho da SEFAZ
     { id: "hppc-fraldas", prioridade: 15, ncm: "9619", match: "inicia", simplesTambem: true, descricao: "Fraldas, absorventes e tampões higiênicos (HPPC, CEST 20.048.00 a 20.050.00) — ST com encerramento", regime: "antecip_encer", encerra: true, mva: { 4: 69.66, 7: 64.35, 12: 55.52, interna: 41.38 }, aliq: 19, fecoep: null, confirmar: false, fundamento: "RICMS/SE art. 681, XXVII e art. 684, §§ 4º-D e 4º-E, XXV (Anexo IX, HPPC) c/c art. 784, II — MVA da planilha oficial de ST de SE v0019" },
+    // Chips (sim cards / smart cards, 8523.52, CEST 21.063.00 e 21.064.00) e celulares (CEST 21.053.00 e 21.053.01): ST com encerramento.
+    // O art. 681, XVII só obriga a reter o remetente de AC, AP, CE, ES, GO, MA, MT, MS, MG, PA, PB, RJ e TO (Conv. ICMS 213/2017); de outra UF
+    // (SP, PR…) a nota chega sem retenção e o adquirente antecipa com encerramento (art. 784, II). Se o remetente tiver retido para SE, o motor
+    // já trata antes como não antecipada. MVA original 9%, ajustada pela alíquota de origem: 30,80% (4%), 26,71% (7%), 19,90% (12%); 19% + 1 ponto
+    // de FECOEP — planilha oficial de ST de SE v0019 e Econet. Conferido no espelho da SEFAZ da Braz Móvel nov/2026 (Giesecke+Devrient/SP,
+    // NF 12005, kit de chip CEST 21.064.00: R$ 23.936,02, com o IPI na base) e no mapa do escritório de mai/2026 (Valid, NF 331245).
+    ...[
+      ['852352', 'Chip e cartão inteligente (sim card / smart card, CEST 21.063.00 e 21.064.00)'],
+      ['851713', 'Telefone celular / smartphone (CEST 21.053.00 e 21.053.01)'],
+      ['851714', 'Telefone celular portátil (CEST 21.053.00 e 21.053.01)'],
+      ['851712', 'Telefone celular (NCM anterior a 2022, CEST 21.053.00 e 21.053.01)'],
+    ].map(([n, d]) => ({
+      id: 'cel-chip-' + n, prioridade: 15, ncm: n, match: 'inicia', simplesTambem: true,
+      descExcluir: n === '852352' ? null : 'SATELIT|AUTOMOT|VEICULAR',
+      descricao: d + ' — ST com encerramento, MVA 30,80% / 26,71% / 19,90% (origem 4% / 7% / 12%)',
+      regime: 'antecip_encer', encerra: true, mva: { 4: 30.8, 7: 26.71, 12: 19.9, interna: 9 }, aliq: 19, fecoep: 1, confirmar: false,
+      fundamento: 'RICMS/SE art. 681, XVII e art. 684, § 4º-E (Conv. ICMS 213/2017; Anexo XX do Conv. ICMS 142/2018) c/c art. 784, II — remetente fora da lista do inciso XVII não retém, e o adquirente antecipa com encerramento. MVA original 9% ajustada pela alíquota de origem, 19% + 1 ponto de FECOEP (Lei 4.731/2002, art. 2º-A), conforme a planilha oficial de ST de SE v0019. Conferido no espelho da SEFAZ (Braz Móvel nov/2026)' })),
     // Salgadinhos de trigo (1905.90.90, CEST 17.031.01): pratica do escritorio — antecipacao com encerramento, MVA 35%
     { id: "salg-trigo", prioridade: 15, ncm: "19059090", match: "igual", simplesTambem: true, descPadrao: "SALG", descMatch: "inicia", descricao: "Salgadinho de trigo (CEST 17.031.01) — ST com encerramento, MVA 35%",
       regime: "antecip_encer", encerra: true, mva: 35, aliq: 19, fecoep: null, confirmar: true, fundamento: "RICMS/SE Anexo IX (Alimenticios) — MVA 35% conforme mapa da Mais Barato jul/2026; confirmar" },

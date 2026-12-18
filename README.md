@@ -98,6 +98,7 @@ Os PDFs oficiais do RICMS/SE (regulamento e anexos) foram baixados do portal `le
 - **Portaria 390/2016**: códigos atuais do DAE (0108, 0146, 0153, 0110/0111, 0102, 0140; FECOEP 0145, 0119, 0143, 0150, 0142).
 - **Portaria 600/2023 + agenda tributária**: antecipação e complementação vencem no dia 25 do mês seguinte; DIA disponível a partir do dia 2 (Portaria 251/2015).
 - **Art. 784, II**: produto de ST sem retenção pelo remetente de UF não signatária é antecipação com encerramento pela MVA do Anexo IX — é o que faz a SEFAZ cobrar "com encerramento" em alguns itens; o sistema mantém a planilha ST em modo aviso (prática do escritório) e permite aplicar em Parâmetros.
+- **Art. 681, XVII + art. 784, II (chips e celulares)**: sim card / smart card (8523.52, CEST 21.063.00 e 21.064.00) e celular (8517.12/13/14, CEST 21.053.00 e 21.053.01) vindos de UF que não retém para SE (fora de AC, AP, CE, ES, GO, MA, MT, MS, MG, PA, PB, RJ, TO) saem como antecipação com encerramento, MVA 30,80/26,71/19,90% pela alíquota de origem, IPI na base, 19% + 1 ponto de FECOEP — conferido no espelho da SEFAZ (Braz Móvel nov/2026, R$ 23.936,02).
 
 ## CNAE e finalidade da compra
 
